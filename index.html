@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NBA Player Career History Tool</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 30px;
+        }
+
+        h1 {
+            font-size: 28px;
+            color: #1d428a;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .search-box {
+            position: relative;
+            margin-bottom: 30px;
+        }
+
+        #searchInput {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        #searchInput:focus {
+            border-color: #1d428a;
+        }
+
+        .suggestions {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            display: none;
+            z-index: 1000;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .suggestion-item {
+            padding: 12px 20px;
+            cursor: pointer;
+            border-bottom: 1px solid #f0f0f0;
+            transition: background-color 0.15s;
+        }
+
+        .suggestion-item:hover {
+            background-color: #f8f8f8;
+        }
+
+        .results {
+            display: none;
+        }
+
+        .player-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .player-name {
+            font-size: 24px;
+            font-weight: 600;
+            color: #1d428a;
+        }
+
+        .wiki-link {
+            color: #1d428a;
+            text-decoration: none;
+            font-size: 14px;
+            padding: 8px 16px;
+            border: 1px solid #1d428a;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .wiki-link:hover {
+            background: #1d428a;
+            color: white;
+        }
+
+        .career-timeline {
+            margin-top: 20px;
+        }
+
+        .career-item {
+            display: grid;
+            grid-template-columns: 120px 1fr 200px;
+            gap: 15px;
+            align-items: start;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #1d428a;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .career-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 2px 8px rgba(29, 66, 138, 0.15);
+        }
+
+        .career-years {
+            font-weight: 600;
+            color: #1d428a;
+            font-size: 16px;
+        }
+
+        .career-team {
+            color: #333;
+            font-size: 16px;
+            font-weight: 500;
+        }
+
+        .career-location {
+            color: #666;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .career-location::before {
+            content: "📍";
+            font-size: 12px;
+        }
+
+        .location-unknown {
+            color: #999;
+            font-style: italic;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+            padding: 20px;
+            background: #f0f4f8;
+            border-radius: 8px;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #666;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 600;
+            color: #1d428a;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .country-flag {
+            font-size: 18px;
+            margin-right: 5px;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+
+            .player-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+
+            .career-item {
+                grid-template-columns: 1fr;
+                gap: 8px;
+            }
+
+            .stats {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>NBA Player Career History</h1>
+        <div class="subtitle">Search career stops for 5,003 NBA players • 95% with location data</div>
+
+        <div class="search-box">
+            <input 
+                type="text" 
+                id="searchInput" 
+                placeholder="Search for a player (e.g., LeBron James, Michael Jordan...)"
+                autocomplete="off"
+            >
+            <div id="suggestions" class="suggestions"></div>
+        </div>
+
+        <div id="results" class="results">
+            <div class="player-header">
+                <div class="player-name" id="playerName"></div>
+                <a id="wikiLink" class="wiki-link" target="_blank" rel="noopener">View on Wikipedia →</a>
+            </div>
+
+            <div class="stats" id="stats"></div>
+
+            <div class="career-timeline" id="careerTimeline"></div>
+        </div>
+
+        <div id="loading" class="loading" style="display: none;">
+            Loading player data...
+        </div>
+    </div>
+
+    <script>
+        let playersData = [];
+        let careersData = {};
+
+        const countryFlags = {
+            'USA': '🇺🇸',
+            'Canada': '🇨🇦',
+            'Spain': '🇪🇸',
+            'Greece': '🇬🇷',
+            'Italy': '🇮🇹',
+            'Turkey': '🇹🇷',
+            'France': '🇫🇷',
+            'Germany': '🇩🇪',
+            'Israel': '🇮🇱',
+            'China': '🇨🇳',
+            'Russia': '🇷🇺',
+            'Serbia': '🇷🇸',
+            'Lithuania': '🇱🇹',
+            'Australia': '🇦🇺',
+            'Puerto Rico': '🇵🇷',
+            'Venezuela': '🇻🇪'
+        };
+
+        // Load data
+        async function loadData() {
+            document.getElementById('loading').style.display = 'block';
+            
+            try {
+                const playersResponse = await fetch('nba_players_list.csv');
+                const playersText = await playersResponse.text();
+                playersData = playersText.split('\n').slice(1)
+                    .map(line => line.trim())
+                    .filter(line => line.length > 0);
+
+                const careersResponse = await fetch('nba_players_careers_with_locations.json');
+                const careers = await careersResponse.json();
+                
+                careers.forEach(player => {
+                    careersData[player.player] = player;
+                });
+
+                document.getElementById('loading').style.display = 'none';
+                console.log(`Loaded ${playersData.length} players`);
+            } catch (error) {
+                console.error('Error loading data:', error);
+                document.getElementById('loading').innerHTML = 'Error loading data. Please refresh.';
+            }
+        }
+
+        // Search
+        const searchInput = document.getElementById('searchInput');
+        const suggestionsDiv = document.getElementById('suggestions');
+
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.toLowerCase().trim();
+            
+            if (query.length < 2) {
+                suggestionsDiv.style.display = 'none';
+                return;
+            }
+
+            const matches = playersData
+                .filter(player => player.toLowerCase().includes(query))
+                .slice(0, 10);
+
+            if (matches.length > 0) {
+                suggestionsDiv.innerHTML = matches
+                    .map(player => `<div class="suggestion-item" data-player="${player}">${player}</div>`)
+                    .join('');
+                suggestionsDiv.style.display = 'block';
+            } else {
+                suggestionsDiv.style.display = 'none';
+            }
+        });
+
+        suggestionsDiv.addEventListener('click', (e) => {
+            if (e.target.classList.contains('suggestion-item')) {
+                const playerName = e.target.dataset.player;
+                searchInput.value = playerName;
+                suggestionsDiv.style.display = 'none';
+                showPlayerCareer(playerName);
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!searchInput.contains(e.target) && !suggestionsDiv.contains(e.target)) {
+                suggestionsDiv.style.display = 'none';
+            }
+        });
+
+        // Show player career
+        function showPlayerCareer(playerName) {
+            const playerData = careersData[playerName];
+            const resultsDiv = document.getElementById('results');
+            const playerNameDiv = document.getElementById('playerName');
+            const wikiLink = document.getElementById('wikiLink');
+            const statsDiv = document.getElementById('stats');
+            const timelineDiv = document.getElementById('careerTimeline');
+
+            playerNameDiv.textContent = playerName;
+
+            if (!playerData || playerData.status !== 'success' || playerData.career_history.length === 0) {
+                wikiLink.style.display = 'none';
+                statsDiv.innerHTML = '';
+                timelineDiv.innerHTML = '<div class="no-data">No career data available</div>';
+                resultsDiv.style.display = 'block';
+                return;
+            }
+
+            if (playerData.wikipedia_url) {
+                wikiLink.href = playerData.wikipedia_url;
+                wikiLink.style.display = 'inline-block';
+            } else {
+                wikiLink.style.display = 'none';
+            }
+
+            // Calculate stats
+            const teams = new Set(playerData.career_history.map(c => c.team));
+            const countries = new Set(playerData.career_history.map(c => c.country).filter(c => c));
+            const yearsActive = calculateYearsActive(playerData.career_history);
+
+            statsDiv.innerHTML = `
+                <div class="stat-item">
+                    <div class="stat-label">Teams</div>
+                    <div class="stat-value">${teams.size}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Countries</div>
+                    <div class="stat-value">${countries.size}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Years Active</div>
+                    <div class="stat-value">${yearsActive}</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">Career Stops</div>
+                    <div class="stat-value">${playerData.career_history.length}</div>
+                </div>
+            `;
+
+            // Show career timeline
+            timelineDiv.innerHTML = playerData.career_history
+                .map(career => {
+                    const flag = countryFlags[career.country] || '🌍';
+                    let location = '';
+                    
+                    if (career.city) {
+                        location = `<span class="country-flag">${flag}</span>${career.city}`;
+                        if (career.state) location += `, ${career.state}`;
+                        if (career.country) location += `, ${career.country}`;
+                    } else {
+                        location = '<span class="location-unknown">Location unknown</span>';
+                    }
+                    
+                    return `
+                        <div class="career-item">
+                            <div class="career-years">${career.years}</div>
+                            <div class="career-team">${career.team}</div>
+                            <div class="career-location">${location}</div>
+                        </div>
+                    `;
+                })
+                .join('');
+
+            resultsDiv.style.display = 'block';
+        }
+
+        function calculateYearsActive(careers) {
+            let minYear = Infinity;
+            let maxYear = -Infinity;
+
+            careers.forEach(career => {
+                const years = career.years.split('-');
+                const startYear = parseInt(years[0]);
+                const endYear = parseInt(years[years.length - 1]);
+
+                if (startYear < minYear) minYear = startYear;
+                if (endYear > maxYear) maxYear = endYear;
+            });
+
+            return maxYear - minYear + 1;
+        }
+
+        loadData();
+
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                const firstSuggestion = suggestionsDiv.querySelector('.suggestion-item');
+                if (firstSuggestion) firstSuggestion.click();
+            }
+        });
+    </script>
+</body>
+</html>
